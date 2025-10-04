@@ -1,0 +1,255 @@
+<!doctype html>
+
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Admin Control — Telegram Rewards Hub (Demo)</title>
+  <style>
+    :root{ --bg:#f3f6fb; --card:#ffffff; --accent:#6f3fe0; --muted:#7b7b7b; font-family:Inter,Segoe UI,Roboto,Helvetica,Arial,sans-serif }
+    body{ margin:0; min-height:100vh; display:flex; gap:18px; padding:18px; background:linear-gradient(180deg,#eef3ff,#f9fbff); }
+    .panel{ background:var(--card); border-radius:12px; box-shadow:0 8px 24px rgba(12,20,60,0.06); padding:16px; }
+    .left{ width:420px; flex:0 0 420px; }
+    .right{ flex:1; min-width:320px; display:flex; flex-direction:column; }
+    h2{ margin:6px 0 12px; color:#111; font-size:16px }
+    label{ display:block; font-size:13px; color:var(--muted); margin-top:10px }
+    input[type=text], textarea, select{ width:100%; padding:8px 10px; border-radius:8px; border:1px solid #e6eef9; margin-top:6px; font-size:14px }
+    .channels{ margin-top:12px; display:flex; flex-direction:column; gap:8px; max-height:420px; overflow:auto; padding-right:6px }
+    .ch{ display:flex; gap:8px; align-items:center; padding:8px; border-radius:8px; background:#fbfdff; border:1px solid #f0f6ff }
+    .ch input{ flex:1 }
+    .ch .actions{ display:flex; gap:6px }
+    button{ background:linear-gradient(90deg,#2fa7f6,#6f3fe0); color:white; border:none; padding:8px 10px; border-radius:8px; cursor:pointer; font-weight:700 }
+    .muted-btn{ background:#e9eefb; color:#335; font-weight:700 }
+    .small{ padding:6px 8px; font-size:13px }
+    .preview-wrap{ padding:16px; }
+    .preview{ border-radius:12px; overflow:hidden; border:1px solid #eef4ff }
+    .preview-iframe{ width:100%; height:720px; border:0 }
+    .row{ display:flex; gap:8px; margin-top:12px }
+    .notes{ font-size:13px; color:var(--muted); margin-top:10px }
+    .top-actions{ display:flex; gap:8px; align-items:center; justify-content:space-between }
+    .export-link{ color:#0b76c5; text-decoration:underline; cursor:pointer }
+    .kbd{ background:#f2f6ff; padding:6px 8px; border-radius:6px; font-weight:700 }
+  </style>
+</head>
+<body>
+  <div class="panel left">
+    <div class="top-actions">
+      <h2>Admin Control</h2>
+      <div>
+        <button id="saveBtn" class="small">Save</button>
+        <button id="resetBtn" class="small muted-btn">Reset</button>
+      </div>
+    </div><label>Site Title</label>
+<input id="siteTitle" type="text" placeholder="Telegram Rewards Hub (Demo)" />
+
+<label>Subtitle</label>
+<input id="siteSub" type="text" placeholder="Claim your demo ₹350 — UI simulation only" />
+
+<label>Channels (name, url) — one per line</label>
+<textarea id="channelsTxt" rows="8" placeholder="Channel Name, https://t.me/yourlink"></textarea>
+
+<div class="row">
+  <button id="applyChannels" class="small">Apply Channels</button>
+  <button id="addSample" class="small muted-btn">Add Sample</button>
+</div>
+
+<h2 style="margin-top:14px">Edit list (quick)</h2>
+<div class="channels" id="channelsList"></div>
+
+<div class="row" style="margin-top:12px">
+  <button id="exportHtml" class="small">Export HTML</button>
+  <button id="copyHtml" class="small muted-btn">Copy HTML</button>
+</div>
+
+<div class="notes">
+  <div><strong>Usage:</strong> Edit title, paste channels, press <span class="kbd">Apply Channels</span> then <span class="kbd">Save</span>. Preview updates instantly. Export generates a single HTML file you can host locally.</div>
+</div>
+
+  </div>  <div class="right panel preview-wrap">
+    <h2>Live Preview</h2>
+    <div class="preview">
+      <iframe id="previewIframe" class="preview-iframe" sandbox="allow-scripts allow-popups allow-forms"></iframe>
+    </div>
+  </div>  <script>
+    // Default demo data
+    const defaultData = {
+      title: 'Telegram Rewards Hub (Demo)',
+      subtitle: 'Claim your demo \u20B9350 — UI simulation only',
+      channels: [
+        ['Telegram Channel 1','https://t.me/+nxUu-w3yNPs1OWY1'],
+        ['Telegram Channel 2','https://t.me/+xyfHXKLZalsyMmM1'],
+        ['Telegram Channel 3','https://t.me/+d6hFmFlKxFBmNTI1'],
+        ['Telegram Channel 4','https://t.me/+n_IXFti4jm1hYmY1'],
+        ['Telegram Channel 5','https://t.me/+9eMHIKzz0tYyNDY1'],
+        ['Telegram Channel 6','https://t.me/+TyePIq4DG3A5OWY9'],
+        ['Telegram Channel 7','https://t.me/+PBO33qlkJhdmZTM1'],
+        ['Telegram Channel 8','https://t.me/+HKAAl64AumI3ZGJl'],
+        ['Channel List','https://t.me/addlist/dPBc2s0xOOUwYzk1']
+      ]
+    };
+
+    // Elements
+    const siteTitle = document.getElementById('siteTitle');
+    const siteSub = document.getElementById('siteSub');
+    const channelsTxt = document.getElementById('channelsTxt');
+    const applyChannels = document.getElementById('applyChannels');
+    const channelsList = document.getElementById('channelsList');
+    const previewIframe = document.getElementById('previewIframe');
+    const saveBtn = document.getElementById('saveBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const addSample = document.getElementById('addSample');
+    const exportHtml = document.getElementById('exportHtml');
+    const copyHtml = document.getElementById('copyHtml');
+
+    // load from localStorage or default
+    function loadData(){
+      try{
+        const raw = localStorage.getItem('demo_admin_data');
+        if(raw){
+          return JSON.parse(raw);
+        }
+      }catch(e){}
+      return defaultData;
+    }
+
+    function saveData(data){
+      localStorage.setItem('demo_admin_data', JSON.stringify(data));
+      showToast('Saved to localStorage');
+    }
+
+    function showToast(msg){
+      const t = document.createElement('div');
+      t.textContent = msg;
+      Object.assign(t.style,{position:'fixed',left:'50%',transform:'translateX(-50%)',bottom:'20px',background:'#0d1117',color:'white',padding:'8px 12px',borderRadius:'8px',zIndex:9999});
+      document.body.appendChild(t);
+      setTimeout(()=>t.remove(),1800);
+    }
+
+    // Build preview HTML using the same UI previously provided
+    function buildPreviewHTML(data){
+      const channelsHtml = data.channels.map((c,i)=>{
+        return `{ name: "${escapeHtml(c[0])}", url: "${escapeHtml(c[1])}" }`;
+      }).join(',\n      ');
+
+      // Note: The preview includes scripts to simulate join behavior; it's self-contained.
+      const html = `<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>${escapeHtml(data.title)}</title>
+<style>body{margin:0;font-family:Inter,Segoe UI,Roboto,Arial;background:linear-gradient(135deg,#7b4ef8 0%,#9353d9 40%,#7fb1f2 100%)}.container{max-width:420px;margin:24px auto;background:#fff;border-radius:12px;padding:16px}.header{background:linear-gradient(90deg,#6f3fe0,#2fb4f6);padding:18px;border-radius:10px;color:#fff;text-align:center}.title{font-weight:800}.card{background:#fff;padding:14px;border-radius:10px;margin-top:12px}.list{display:flex;flex-direction:column;gap:10px}.item{display:flex;align-items:center;justify-content:space-between;padding:10px;background:#f7f8fb;border-radius:8px}.join{background:#0097d6;color:#fff;padding:8px 12px;border-radius:8px;border:none}.verified{background:#e7f9f0;color:#1e8f56;padding:6px 10px;border-radius:999px;font-weight:700}.upi{margin-top:12px}.withdraw{width:100%;padding:10px;border-radius:8px;border:none;background:#bdbdbd;color:#fff;font-weight:800}.withdraw.enabled{background:linear-gradient(90deg,#1ea7d8,#0b9bd6)}</style></head>
+<body>
+<div class="container">
+  <div class="header"><div class="title">${escapeHtml(data.title)}</div><div style="margin-top:6px;opacity:0.95;">${escapeHtml(data.subtitle)}</div></div>
+  <div class="card">
+    <div style="text-align:center;font-weight:700;color:#6e31d8;margin-bottom:8px">JOIN TELEGRAM CHANNELS</div>
+    <div id="progress" style="text-align:center;color:#666;margin-bottom:10px">0/${data.channels.length} channels joined</div>
+    <div class="list" id="chlist"></div>
+    <div class="upi"><input id="upiInput" placeholder="Enter UPI ID (demo only)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef9" disabled></div>
+    <button id="withdrawBtn" class="withdraw" disabled>COMPLETE WITHDRAWAL</button>
+  </div>
+</div>
+<script>
+  const channels = [
+    ${data.channels.map(c=>`{name: ${JSON.stringify(c[0])}, url: ${JSON.stringify(c[1])}}`).join(',\n    ')}
+  ];
+  const joined = new Array(channels.length).fill(false);
+  const chlist = document.getElementById('chlist');
+  const progress = document.getElementById('progress');
+  const withdrawBtn = document.getElementById('withdrawBtn');
+  const upiInput = document.getElementById('upiInput');function render(){ chlist.innerHTML=''; channels.forEach((c,i)=>{ const it = document.createElement('div'); it.className='item'; const left = document.createElement('div'); left.style.maxWidth='70%'; left.style.overflow='hidden'; left.innerHTML = <div style=\"font-weight:700;color:#222\">${escapeHtmlForInline(c.name)}</div>; const right = document.createElement('div'); if(joined[i]){ right.innerHTML = <div class=\"verified\">VERIFIED</div>; } else { const btn = document.createElement('button'); btn.className='join'; btn.textContent='Join'; btn.onclick = ()=>{ window.open(c.url,'_blank'); btn.disabled=true; btn.textContent='Joining...'; setTimeout(()=>{ joined[i]=true; render(); alert('Channel ' + (i+1) + ' verified (demo).'); }, 900 + Math.random()*900); }; right.appendChild(btn); } it.appendChild(left); it.appendChild(right); chlist.appendChild(it); }); const cnt = joined.filter(Boolean).length; progress.textContent = ${cnt}/${channels.length} channels joined; if(cnt===channels.length){ upiInput.disabled=false; withdrawBtn.disabled=false; withdrawBtn.classList.add('enabled'); withdrawBtn.textContent='WITHDRAW' } else { upiInput.disabled=true; withdrawBtn.disabled=true; withdrawBtn.classList.remove('enabled'); withdrawBtn.textContent='COMPLETE WITHDRAWAL' } } withdrawBtn.addEventListener('click',()=>{ if(!joined.every(Boolean)){ alert('Please join all channels first (demo).'); return; } if(!upiInput.value.trim()){ alert('Enter demo UPI ID.'); upiInput.focus(); return; } withdrawBtn.disabled=true; withdrawBtn.textContent='Processing...'; setTimeout(()=>{ alert('WITHDRAWAL simulated. Please Wait 2-4 Hours.'); withdrawBtn.textContent='WITHDRAWAL SUCCESSFUL'; }, 1000 + Math.random()*1200); }); render();
+
+function escapeHtmlForInline(s){ return s.replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>'); } </script>
+
+</body>
+</html>`;
+      return html;
+    }function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;'); }
+
+function applyToUI(data){
+  siteTitle.value = data.title || '';
+  siteSub.value = data.subtitle || '';
+  channelsTxt.value = data.channels.map(c=>`${c[0]}, ${c[1]}`).join('\n');
+  rebuildChannelsList(data.channels);
+  updatePreview(data);
+}
+
+function rebuildChannelsList(chArr){
+  channelsList.innerHTML = '';
+  chArr.forEach((c,i)=>{
+    const row = document.createElement('div'); row.className='ch';
+    const inpName = document.createElement('input'); inpName.value=c[0];
+    const inpUrl = document.createElement('input'); inpUrl.value=c[1]; inpUrl.style.width='42%';
+    const actions = document.createElement('div'); actions.className='actions';
+    const up = document.createElement('button'); up.textContent='▲'; up.className='small'; up.onclick = ()=>{ if(i===0) return; const temp = chArr[i-1]; chArr[i-1] = chArr[i]; chArr[i] = temp; rebuildChannelsList(chArr); channelsTxt.value = chArr.map(x=>x.join(', ')).join('\n'); updatePreview({title:siteTitle.value, subtitle:siteSub.value, channels: chArr}); };
+    const down = document.createElement('button'); down.textContent='▼'; down.className='small'; down.onclick = ()=>{ if(i===chArr.length-1) return; const temp = chArr[i+1]; chArr[i+1] = chArr[i]; chArr[i] = temp; rebuildChannelsList(chArr); channelsTxt.value = chArr.map(x=>x.join(', ')).join('\n'); updatePreview({title:siteTitle.value, subtitle:siteSub.value, channels: chArr}); };
+    const del = document.createElement('button'); del.textContent='Del'; del.className='small muted-btn'; del.onclick = ()=>{ chArr.splice(i,1); rebuildChannelsList(chArr); channelsTxt.value = chArr.map(x=>x.join(', ')).join('\n'); updatePreview({title:siteTitle.value, subtitle:siteSub.value, channels: chArr}); };
+    actions.appendChild(up); actions.appendChild(down); actions.appendChild(del);
+    row.appendChild(inpName); row.appendChild(inpUrl); row.appendChild(actions);
+    channelsList.appendChild(row);
+
+    // sync edits
+    inpName.addEventListener('input', ()=>{ chArr[i][0] = inpName.value; channelsTxt.value = chArr.map(x=>x.join(', ')).join('\n'); updatePreview({title:siteTitle.value, subtitle:siteSub.value, channels: chArr}); });
+    inpUrl.addEventListener('input', ()=>{ chArr[i][1] = inpUrl.value; channelsTxt.value = chArr.map(x=>x.join(', ')).join('\n'); updatePreview({title:siteTitle.value, subtitle:siteSub.value, channels: chArr}); });
+  });
+}
+
+function parseChannels(text){
+  return text.split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{
+    const parts = line.split(',');
+    if(parts.length>=2){ return [parts.slice(0,parts.length-1).join(',').trim(), parts[parts.length-1].trim()]; }
+    return [line, '#'];
+  });
+}
+
+function updatePreview(data){
+  const html = buildPreviewHTML(data);
+  const blob = new Blob([html], {type:'text/html'});
+  const url = URL.createObjectURL(blob);
+  previewIframe.src = url;
+  // revoke previous URLs after load
+  previewIframe.onload = ()=>{ setTimeout(()=>URL.revokeObjectURL(url), 1000); };
+}
+
+// events
+applyChannels.addEventListener('click', ()=>{
+  const ch = parseChannels(channelsTxt.value);
+  rebuildChannelsList(ch);
+  updatePreview({title:siteTitle.value || defaultData.title, subtitle:siteSub.value || defaultData.subtitle, channels:ch});
+});
+
+addSample.addEventListener('click', ()=>{
+  channelsTxt.value = defaultData.channels.map(c=>c.join(', ')).join('\n');
+});
+
+saveBtn.addEventListener('click', ()=>{
+  const data = { title: siteTitle.value || defaultData.title, subtitle: siteSub.value || defaultData.subtitle, channels: parseChannels(channelsTxt.value || '') };
+  saveData(data);
+  updatePreview(data);
+});
+
+resetBtn.addEventListener('click', ()=>{
+  if(confirm('Reset to defaults?')){ localStorage.removeItem('demo_admin_data'); applyToUI(defaultData); }
+});
+
+exportHtml.addEventListener('click', ()=>{
+  const data = { title: siteTitle.value || defaultData.title, subtitle: siteSub.value || defaultData.subtitle, channels: parseChannels(channelsTxt.value || '') };
+  const html = buildPreviewHTML(data);
+  const blob = new Blob([html], {type:'text/html'});
+  const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = (data.title || 'export') + '.html'; document.body.appendChild(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(link.href),1500);
+});
+
+copyHtml.addEventListener('click', async ()=>{
+  const data = { title: siteTitle.value || defaultData.title, subtitle: siteSub.value || defaultData.subtitle, channels: parseChannels(channelsTxt.value || '') };
+  const html = buildPreviewHTML(data);
+  try{ await navigator.clipboard.writeText(html); showToast('HTML copied to clipboard'); }catch(e){ alert('Copy failed — your browser may block clipboard.'); }
+});
+
+// init
+const initData = loadData();
+applyToUI(initData);
+
+  </script>
+</body>
+  </html>
